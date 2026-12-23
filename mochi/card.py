@@ -13,41 +13,25 @@ napping to thrilled and none of them is a bad one. He isn't a productivity thing
 
 "Ordinary" and "biggest" are measured against your own last year, not fixed numbers.
 
-He also wears things (in blush, lavender, paper white and warm gray), each tied to
-something real:
-
-  pencil behind the ear   you have been building: a focused or thrilled day, or a week at least
-                          as busy as your usual one
-  reading glasses         you reviewed someone's pull request this week
-  scarf                   it is winter: December to February, or June to August with --south
-  nightcap                he is napping
-  party hat               you started a new repository this week
-  beanie                  your first day back after two or more quiet ones, in the colder half
-                          of the year
-  witch hat               Halloween
-
-One thing on his head at a time: the nightcap and witch hat come first, then the pencil (its
-eraser pokes up over his head), then the party hat, then the beanie.
-
 When the card loads he makes an entrance, once, in about two seconds, and each mood has its own:
 
   napping      none: your name is already there and he sleeps through it
-  daydreaming  drifts past and the letters fade in behind him (with the pencil, he writes it)
+  daydreaming  drifts past and the letters fade in behind him (after a busy week, he writes it)
   curious      your name is already there; he goes along it with a magnifying glass
   focused      writes it: runs along it and the letters draw in behind him in his own color
   thrilled     bounces along it, the letters landing as he does
 
-He is painted, not drawn flat: a sheet of paper with three soft washes behind him (his color and
-two others), light on him from the upper right, edges that wobble as if cut by hand, and a paper
-grain over all of it that stays put while he moves.
+He is drawn as a neon sign: one glowing outline in his mood's color and two lit eyes, on GitHub's own
+page color so the card sits flat in a profile. In light mode the color is deepened and the glow is off.
+
+Based on Mochi by Soham Daga (https://github.com/sohamd22/mochi-github, MIT, see LICENSE), restyled.
 
 This writes mochi-light.svg and mochi-dark.svg. They animate with CSS only, with the font
 inlined and no scripts, so GitHub shows them as plain images. Readers who ask for reduced
 motion get him standing still. Standard library only.
 
   python3 card.py --user you                    draw from your public contribution graph
-  python3 card.py --user you --mood thrilled    try out a mood (add --items pencil,glasses,scarf
-                                                to choose what he wears)
+  python3 card.py --user you --mood thrilled    try out a mood
   python3 card.py days.json --name "You"        draw from a saved {"2026-12-19": 4, ...} file
   python3 card.py --user you --logo logo.svg    put a logo before the place you work (add --color "#2a6df4"
                                                 to give it a color)
@@ -57,28 +41,25 @@ import argparse, base64, datetime as dt, html, json, math, os, re, sys, urllib.r
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-# The sheet he is painted on, and how much of each thing lies on it: `grain` is the paper's tooth (dark specks,
-# light specks), `sheet` its unevenness, `washes` the three colors behind him, `tint` how far those are thinned
-# towards white, `edge` the darkening at the card's corners, `chip` the scrap behind a logo (how strong its
-# color is, and how far the logo itself is lightened).
+# Each theme is GitHub's own page: `bg` and `border` match a profile's cards, `glow` is how far his outline
+# glows (0 turns it off), `shadow` how dark the patch under him is, `chip` the scrap behind a logo (how
+# strong its color is, and how far the logo itself is lightened).
 THEMES = {
-    "light": {"bg": "#f5f2ec", "ink": "#222021", "muted": "#76726d", "rim": "#6e655f", "shadow": 0.2,
-              "grain": (0.45, 0.3), "sheet": 0.55, "washes": (0.38, 0.28, 0.26), "tint": 0.3, "edge": 0.03,
+    "light": {"bg": "#ffffff", "ink": "#222021", "muted": "#656d76", "border": "#d0d7de", "shadow": 0.14, "glow": 0,
               "chip": (0.13, 0)},
-    "dark": {"bg": "#131315", "ink": "#eeebe6", "muted": "#9a9894", "rim": "#c9c0b6", "shadow": 0.5,
-             "grain": (0.4, 0.1), "sheet": 0.12, "washes": (0.15, 0.11, 0.09), "tint": 0.14, "edge": 0.1,
+    "dark": {"bg": "#0d1117", "ink": "#eeebe6", "muted": "#9a9894", "border": "#30363d", "shadow": 0.5, "glow": 7,
              "chip": (0.24, 0.33)},
 }
-VIOLET, PINK, BLUE, TEAL, INDIGO = "#8f7dff", "#ff7db6", "#58b4f5", "#42b8b0", "#6f79bd"
-EYE = "#16171d"
+DEEPEN = 0.38              # how far a neon color is darkened where there is no glow, so it reads on white
+VIOLET, PINK, BLUE, TEAL, INDIGO = "#b79bff", "#ff6ec7", "#4cc9ff", "#39ffb6", "#8b9bff"
 
-# skin color, the two other colors in the glow behind him, and the face (see face() for the numbers)
+# his color, and the face (see face() for the numbers)
 MOODS = {
-    "napping": dict(skin=INDIGO, glow=(VIOLET, BLUE), open=0.2, happy=0.3, wide=0.92, tilt=0.5),
-    "daydreaming": dict(skin=VIOLET, glow=(PINK, BLUE), happy=0.12),
-    "curious": dict(skin=BLUE, glow=(VIOLET, PINK), wide=1.14, pupil=1.08, tilt=0.22),
-    "focused": dict(skin=TEAL, glow=(BLUE, VIOLET), wide=1.06, squash=0.58, pupil=0.9),
-    "thrilled": dict(skin=PINK, glow=(VIOLET, BLUE), happy=0.95, wide=1.04),
+    "napping": dict(skin=INDIGO, open=0.2, happy=0.3, wide=0.92, tilt=0.5),
+    "daydreaming": dict(skin=VIOLET, happy=0.12),
+    "curious": dict(skin=BLUE, wide=1.14, pupil=1.08, tilt=0.22),
+    "focused": dict(skin=TEAL, wide=1.06, squash=0.58, pupil=0.9),
+    "thrilled": dict(skin=PINK, happy=0.95, wide=1.04),
 }
 
 W, H = 830, 260
@@ -166,8 +147,8 @@ def pretend(days, mood):
     return days
 
 
-def read(days, kinds, south=False, mood=None):
-    """What the graph says, and so how he feels and what he is wearing."""
+def read(days, mood=None):
+    """What the graph says, and so how he feels."""
     today = max(days)
     back = lambda i: days.get(today - dt.timedelta(days=i), 0)
     gap = next((i for i in range(len(days)) if back(i)), 999)        # days since the last contribution
@@ -179,27 +160,9 @@ def read(days, kinds, south=False, mood=None):
     week = sum(back(i) for i in range(7))
     ordered = [days[d] for d in sorted(days)]
     weeks = sorted(sum(ordered[i:i + 7]) for i in range(len(ordered) - 6))
-    month = (today.month + 5) % 12 + 1 if south else today.month     # the season, not the calendar
     building = mood in ("focused", "thrilled") or (week > 0 and week >= at(weeks, 0.5))
-    returned = gap <= 1 and not back(gap + 1) and not back(gap + 2)   # first day back after a quiet spell
-    if mood == "napping":
-        items = ["nightcap"]
-    elif (today.month, today.day) == (10, 31):
-        items = ["witch"]
-    elif building:
-        items = ["pencil"]
-    elif kinds.get("repos"):
-        items = ["party"]
-    elif returned and month in (10, 11, 12, 1, 2, 3):
-        items = ["beanie"]
-    else:
-        items = []
-    if kinds.get("reviews"):
-        items.append("glasses")
-    if month in (12, 1, 2):
-        items.append("scarf")
     return {"mood": mood, "count": count, "when": "today" if gap == 0 else "yesterday", "week": week,
-            "year": sum(days.values()), "items": items}
+            "year": sum(days.values()), "building": building}
 
 
 def says(s):
@@ -230,17 +193,13 @@ def shade(color, amount):
 
 
 def body(cx=CX, cy=CY):
-    """His outline: a superellipse, a little squarer than a circle."""
-    pts = []
-    for i in range(72):
-        t = i / 72 * 2 * math.pi
-        r = (abs(math.cos(t)) ** 2.25 + abs(math.sin(t)) ** 2.25) ** (-1 / 2.25) * R
-        pts.append((cx + math.cos(t) * r, cy + math.sin(t) * r))
-    return "M" + "L".join("%s %s" % (n(x), n(y)) for x, y in pts) + "Z"
+    """His outline: a circle."""
+    turn = lambda i: i / 72 * 2 * math.pi
+    return "M" + "L".join("%s %s" % (n(cx + math.cos(turn(i)) * R), n(cy + math.sin(turn(i)) * R)) for i in range(72)) + "Z"
 
 
-def face(m, glasses=False):
-    """Two eyes and, for the moods that need them, brows. Each eye is one dark pill behind lids:
+def face(m, color):
+    """Two lit eyes and, for the moods that need them, brows. Each eye is one pill behind lids:
     `open` lowers the upper lid, `happy` raises the lower one into a squint."""
     open_, happy, wide = m.get("open", 1), m.get("happy", 0), m.get("wide", 1)
     pupil, squash = m.get("pupil", 1), m.get("squash", 1)
@@ -255,109 +214,15 @@ def face(m, glasses=False):
         clips.append('<clipPath id="%s"><rect x="%s" y="%s" width="%s" height="%s" rx="%s"/></clipPath>'
                      % (name, n(ex - w / 2 - 2), n(bottom - show), n(w + 4), n(show), n(1.2 if show < 6 else 0)))
         out.append('<g class="blink"><rect clip-path="url(#%s)" x="%s" y="%s" width="%s" height="%s" rx="%s" ry="%s" fill="%s"/></g>'
-                   % (name, n(ex - w / 2), n(y - h / 2), n(w), n(h), n(w / 2), n(min(h / 2, w / 2)), EYE))
+                   % (name, n(ex - w / 2), n(y - h / 2), n(w), n(h), n(w / 2), n(min(h / 2, w / 2)), color))
         if m.get("brow"):
             length, by = w * 1.35, y - h / 2 - 2.6 * K - m.get("brow_lift", 0) * K
             dy = m.get("brow_angle", 0) * length * 0.5
             out.append('<path d="M%s %sL%s %s" stroke="%s" stroke-opacity="%s" stroke-width="%s" stroke-linecap="round"/>'
-                       % (n(ex - side * length / 2), n(by + dy), n(ex + side * length / 2), n(by - dy), EYE,
+                       % (n(ex - side * length / 2), n(by + dy), n(ex + side * length / 2), n(by - dy), color,
                           n(m["brow"]), n(2.3 * K)))
     turn = -math.degrees(m.get("tilt", 0) * 0.35)
-    lenses = rims = ""
-    if glasses:                                   # two small round warm-gray rims and a bridge
-        k, r = 1.6 * K, 5.96 * K
-        spots = [(CX + side * spread, ey + (0.5 * K if side > 0 else 0)) for side in (-1, 1)]
-        lenses = "".join('<circle cx="%s" cy="%s" r="%s" fill="#fff" fill-opacity=".34"/>' % (n(x), n(y), n(r)) for x, y in spots)
-        rims = ('<g fill="none" stroke="%s" stroke-width="%s" stroke-linecap="round">%s<path d="M%s %sQ%s %s %s %s"/></g>'
-                % (FRAME, n(0.8 * k), "".join('<circle cx="%s" cy="%s" r="%s"/>' % (n(x), n(y), n(r)) for x, y in spots),
-                   n(CX - spread + r), n(ey - 0.3 * k), n(CX), n(ey - 1.5 * k), n(CX + spread - r), n(ey + 0.1 * k)))
-    return ("".join(clips), '<g transform="rotate(%s %s %s)">%s<g class="look">%s</g>%s</g>'
-            % (n(turn), CX, n(ey), lenses, "".join(out), rims))
-
-
-# His looks' only tones, so nothing he wears competes with his mood.
-BLUSH, BLUSH_DEEP, LAVENDER, LAVENDER_DEEP = "#f2b3c3", "#e595aa", "#c6b8f3", "#a996e8"
-PAPER, GREY, FRAME, LEAD = "#f8f4ec", "#c9c0b6", "#6e655f", "#3a3633"
-U = R / 7.6                # the wardrobe is authored for a small him, 7.6 high; this scales it up
-# Everything below is drawn about his middle with y pointing up, as it is in the app.
-WORN = '<g transform="translate(%s %s) scale(1 -1)">%%s</g>' % (n(CX), n(CY))
-
-
-def pencil():
-    """Tucked behind his right ear and drawn before his body, so only the eraser (over his head)
-    and the point (out at his side) show."""
-    x0, y0, x1, y1 = R * 0.199, R * 1.321, R * 1.205, -R * 0.513
-    length, w, u = math.hypot(x1 - x0, y1 - y0), 3.2 * U, U
-    box = lambda x, wide, color, h=w, y=-w / 2, r=0: ('<rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s"/>'
-                                                       % (n(x), n(y), n(wide), n(h), n(r), color))
-    tip = lambda back, half, color: ('<path d="M%s %sL%s 0L%s %sZ" fill="%s"/>'
-                                      % (n(length - back), n(-half), n(length), n(length - back), n(half), color))
-    return WORN % ('<g transform="translate(%s %s) rotate(%s)">%s</g>' % (
-        n(x0), n(y0), n(math.degrees(math.atan2(y1 - y0, x1 - x0))),
-        box(-0.2 * u, 3 * u, BLUSH_DEEP, r=1.1 * u) + box(2.5 * u, 1.3 * u, GREY)                 # eraser, ferrule
-        + box(3.8 * u, length - 7.4 * u, LAVENDER_DEEP) + box(3.8 * u, length - 7.4 * u, LAVENDER, h=w * 0.45)
-        + tip(3.6 * u, w / 2, PAPER) + tip(1.3 * u, 0.6 * u, LEAD)))                              # shaved wood, the point
-
-
-def scarf():
-    """One blush wrap at his neck, kept just outside his outline, and a tail with two stripes."""
-    u, y, th = U, -R * 0.6, 3.4 * U
-    wrap = ("M%s %sQ0 %s %s %sL%s %sQ0 %s %s %sZ" % (
-        n(-R - 2 * u), n(y + th / 2 + 0.8 * u), n(y - th / 2 - 0.6 * u), n(R + 2 * u), n(y + th / 2 + 0.8 * u),
-        n(R + 2 * u), n(y - th / 2 + 0.4 * u), n(y - th * 1.5 - 0.6 * u), n(-R - 2 * u), n(y - th / 2 + 0.4 * u)))
-    tail = ('<g transform="translate(%s %s) rotate(8.02)"><rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s"/>%s</g>'
-            % (n(R * 0.48), n(y - th * 0.45), n(-1.7 * u), n(-5.2 * u), n(3.6 * u), n(5.4 * u), n(0.8 * u), BLUSH,
-               "".join('<rect x="%s" y="%s" width="%s" height="%s" fill="%s"/>' % (n(-1.7 * u), n(at_y * u), n(3.6 * u), n(0.65 * u), PAPER)
-                       for at_y in (-3.9, -2.8))))
-    return WORN % ('<clipPath id="neck"><path transform="scale(1.09 1.06)" d="%s"/></clipPath>'
-                   '<path clip-path="url(#neck)" d="%s" fill="%s"/>%s' % (body(0, 0), wrap, BLUSH_DEEP, tail))
-
-
-def dome(cx, cy, w, h):
-    """Half an ellipse standing on (cx, cy)."""
-    k = 0.552
-    return ("M%s %sC%s %s %s %s %s %sC%s %s %s %s %s %sZ" % tuple(n(v) for v in (
-        cx - w, cy, cx - w, cy + h * k, cx - w * k, cy + h, cx, cy + h, cx + w * k, cy + h, cx + w, cy + h * k, cx + w, cy)))
-
-
-def hat(which):
-    """Whatever is on his head, over everything else."""
-    u, fill = U, lambda d, color: '<path d="%s" fill="%s"/>' % (d, color)
-    dot = lambda x, y, r, color: '<circle cx="%s" cy="%s" r="%s" fill="%s"/>' % (n(x), n(y), n(r), color)
-    if which == "beanie":          # a knit blush dome pulled down to his brows, a ribbed paper cuff, a pom-pom
-        y0, cuff, hw, top = R * 0.5, 2.4 * u, R * 0.96 + 0.4 * u, R + 2.4 * u
-        ribs, x = "", -hw + 1.3 * u
-        while x < hw - 0.6 * u:
-            ribs += '<rect x="%s" y="%s" width="%s" height="%s" fill="%s"/>' % (n(x), n(y0), n(0.45 * u), n(cuff), GREY)
-            x += 1.9 * u
-        out = (fill(dome(0, y0 + cuff - 0.4 * u, hw * 0.93, top - y0 - cuff + 0.4 * u), BLUSH_DEEP)
-               + '<rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s"/>' % (n(-hw), n(y0), n(hw * 2), n(cuff), n(1.1 * u), PAPER)
-               + ribs + dot(0, top + 0.5 * u, 1.75 * u, LAVENDER_DEEP))
-    elif which == "nightcap":      # a long lavender cone that flops over to his side, a paper cuff, a pom-pom by his cheek
-        y0, hw = R * 0.56, R * 0.92
-        cap = ("M%s %sC%s %s %s %s %s %sC%s %s %s %s %s %sC%s %s %s %s %s %sZ" % tuple(n(v) for v in (
-            -hw, y0 + 1.2 * u, -hw * 0.9, R + 2.4 * u, -R * 0.1, R + 4.6 * u, R * 0.55, R + 4.2 * u,
-            R * 1.25, R + 3.6 * u, R + 3.0 * u, R * 0.9, R + 2.6 * u, -R * 0.1,
-            R + 1.0 * u, R * 0.7, hw + 0.6 * u, R + 0.4 * u, hw, y0 + 1.2 * u)))
-        out = (fill(cap, LAVENDER)
-               + '<rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s"/>' % (n(-hw - 0.3 * u), n(y0), n((hw + 0.3 * u) * 2), n(2.2 * u), n(1.1 * u), PAPER)
-               + dot(R + 2.6 * u, -R * 0.1 - 0.9 * u, 1.6 * u, LAVENDER_DEEP))
-    elif which == "party":         # a small blush cone with paper stripes and a pom-pom, worn at a tilt
-        w, h = 3.0 * u, 7.4 * u
-        cone = "M%s 0L0 %sL%s 0Q0 %s %s 0Z" % (n(-w), n(h), n(w), n(-u), n(-w))
-        out = ('<g transform="translate(%s %s) rotate(-18.33)"><clipPath id="cone"><path d="%s"/></clipPath>%s'
-               '<g clip-path="url(#cone)" stroke="%s" stroke-width="%s">%s</g>%s</g>'
-               % (n(R * 0.22), n(R * 0.84), cone, fill(cone, BLUSH_DEEP), PAPER, n(u),
-                  "".join('<path d="M%s %sL%s %s"/>' % (n(-w), n(y - 0.9 * u), n(w), n(y + 0.9 * u)) for y in (1.9 * u, 4.4 * u)),
-                  dot(0, h + 0.4 * u, 1.35 * u, LAVENDER_DEEP)))
-    else:                          # witch: a tall dark cone with a bent tip, a wide brim and a lavender band
-        cone = ("M%s %sC%s %s %s %s %s %sQ%s %s %s %sQ%s %s %s %sC%s %s %s %s %s %sZ" % tuple(n(v * u) for v in (
-            -3.9, 0.2, -2.6, 3.6, -0.6, 7.0, 1.2, 8.4, 3.2, 9.0, 4.6, 7.0, 3.0, 7.6, 2.0, 6.6, 2.6, 4.6, 3.2, 2.0, 3.9, 0.2)))
-        out = ('<g transform="translate(%s %s) rotate(-5.73)"><ellipse cx="0" cy="0" rx="%s" ry="%s" fill="%s"/>'
-               '<clipPath id="cone"><path d="%s"/></clipPath>%s<rect clip-path="url(#cone)" x="%s" y="%s" width="%s" height="%s" fill="%s"/></g>'
-               % (n(R * 0.08), n(R * 0.8), n(R * 1.12), n(1.4 * u), FRAME, cone, fill(cone, FRAME),
-                  n(-5 * u), n(0.7 * u), n(10 * u), n(1.5 * u), LAVENDER))
-    return WORN % out
+    return "".join(clips), '<g transform="rotate(%s %s %s)"><g class="look">%s</g></g>' % (n(turn), CX, n(ey), "".join(out))
 
 
 def extras(mood, t):
@@ -395,7 +260,7 @@ def entrance(s):
         return "bounce"
     if s["mood"] == "curious":
         return "peek"
-    return "write" if s["mood"] == "focused" or "pencil" in s["items"] else "drift"
+    return "write" if s["mood"] == "focused" or s["building"] else "drift"
 
 
 def enter(kind, t, skin, text, size, base):
@@ -433,10 +298,10 @@ def enter(kind, t, skin, text, size, base):
                  '<path d="M%s %sL%s %s" stroke="%s" stroke-width="6" stroke-linecap="round"/>%s%s'
                  '<g clip-path="url(#glass)"><g class="mag"><g transform="translate(%s %s) scale(%s)">%s</g></g></g>%s'
                  '<path d="M%s %sA%s %s 0 0 1 %s %s" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.4" stroke-linecap="round"/></g></g>'
-                 % (ring % (r - 1, ""), n(left + hx * r), n(y + hy * r), n(left + hx * (r + 30)), n(y + hy * (r + 30)), BLUSH_DEEP,
+                 % (ring % (r - 1, ""), n(left + hx * r), n(y + hy * r), n(left + hx * (r + 30)), n(y + hy * (r + 30)), skin,
                     ring % (r, 'fill="%s"' % t["bg"]), ring % (r, 'fill="%s" fill-opacity=".14"' % skin),
                     n(left * (1 - big)), n(y * (1 - big)), n(big), whole,
-                    ring % (r, 'fill="none" stroke="%s" stroke-width="3.2"' % t["rim"]),
+                    ring % (r, 'fill="none" stroke="%s" stroke-width="3.2"' % skin),
                     n(left - r * 0.62), n(y - r * 0.3), n(r * 0.7), n(r * 0.7), n(left - r * 0.2), n(y - r * 0.66)))
         frames = ["0%%,%s%%{%s}" % (at(start), spot(ax, ay, PEN)), "%s%%{%s}" % (at(end), spot(right + dx, ay, PEN))]
         last, name = (right + dx, ay), whole
@@ -469,15 +334,15 @@ def enter(kind, t, skin, text, size, base):
     return css, name, glass
 
 
-def bubble(text, color):
-    """What he says, on a scrap of paper in his color. The paper's edge wobbles; the words don't."""
+def bubble(text, color, bg):
+    """What he says, in an outlined pill in his color."""
     if not text:
         return ""
     w = len(text) * 7.7 + 30
     x, y = CX - R * 0.95 - w, CY - R - 30
-    return ('<g class="say" style="transform-origin:%spx %spx"><g filter="url(#scrap)"><rect x="%s" y="%s" width="%s" height="32" rx="16" fill="%s"/></g>'
+    return ('<g class="say" style="transform-origin:%spx %spx"><rect x="%s" y="%s" width="%s" height="32" rx="16" fill="%s" stroke="%s" stroke-width="1.5"/>'
             '<text x="%s" y="%s" text-anchor="middle" font-size="15" font-weight="650" fill="%s">%s</text></g>'
-            % (n(x + w), n(y + 32), n(x), n(y), n(w), color, n(x + w / 2), n(y + 21), EYE, text))
+            % (n(x + w), n(y + 32), n(x), n(y), n(w), bg, color, n(x + w / 2), n(y + 21), color, text))
 
 
 # how each mood moves. `hop` carries him, `breathe` is inside it, `look` moves his eyes.
@@ -569,7 +434,7 @@ def chip(place, mark, color, x, y, size, t):
     across, name = tall * shape, sum(map(wide, place)) * size
     strength, lighter = t["chip"]
     return "".join([
-        '<g filter="url(#scrap)"><rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s" opacity="%s"/></g>'
+        '<rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s" opacity="%s"/>'
         % (n(x), n(y - size * 1.12), n(pad + across + gap + name + pad), n(size * 1.6), n(size * 0.47), color, n(strength)),
         tag.replace("<svg", '<svg x="%s" y="%s" width="%s" height="%s" color="%s"'
                     % (n(x + pad), n(y - tall + size * 0.07), n(across), n(tall), mix(color, "#ffffff", lighter)), 1) + rest,
@@ -578,71 +443,24 @@ def chip(place, mark, color, x, y, size, t):
     ])
 
 
-def speckle(r, g, b, channel, gain, bias, name, source):
-    """Noise as one flat color: its alpha is `gain` times one channel of the noise, plus `bias`."""
-    row = ["0"] * 4
-    row["RGBA".index(channel)] = n(gain)
-    return ('<feColorMatrix in="%s" type="matrix" values="0 0 0 0 %s  0 0 0 0 %s  0 0 0 0 %s  %s %s" result="%s"/>'
-            % (source, n(r), n(g), n(b), " ".join(row), n(bias), name))
-
-
-def paints(t, skin):
-    """The filters and gradients that make the card a painting. The texture is noise the browser
-    makes when it draws the picture, so it adds nothing to the file but these few lines."""
-    dark, light = t["grain"]
-    box = 'filterUnits="userSpaceOnUse" x="%s" y="%s" width="%s" height="%s" color-interpolation-filters="sRGB"'
-    him, whole, wide = (box % (n(CX - R - 70), n(CY - R - 90), n(2 * R + 140), n(2 * R + 130)), box % (0, 0, W, H),
-                        box % (-120, -120, W + 240, H + 240))
-    turbulence = '<feTurbulence type="fractalNoise" baseFrequency="%s" numOctaves="2" seed="%d" result="%s"/>'
-    wobble = '<feDisplacementMap in="SourceGraphic" in2="w" scale="%s" xChannelSelector="R" yChannelSelector="G"%s/>'
-    return "".join([
-        # the paper's tooth, over everything: darker specks and lighter ones from the same noise
-        '<filter id="grain" %s>' % whole, turbulence % (".87", 2, "g"),      # not 1: Safari reads whole-number noise as flat
-        speckle(0.12, 0.1, 0.09, "R", dark, -0.5 * dark, "d", "g"), speckle(1, 0.98, 0.95, "G", -light, 0.5 * light, "l", "g"),
-        '<feMerge><feMergeNode in="d"/><feMergeNode in="l"/></feMerge><feComposite in2="SourceAlpha" operator="in"/></filter>',
-        # the sheet: where pigment pooled in big slow patches, and smaller, cooler blooms
-        '<filter id="sheet" %s>' % whole, turbulence % (".005", 5, "p"), speckle(0.3, 0.27, 0.25, "R", 0.34, -0.16, "pd", "p"),
-        turbulence % (".02", 17, "q"), speckle(0.75, 0.82, 0.95, "G", 0.3, -0.15, "ql", "q"),
-        '<feMerge><feMergeNode in="pd"/><feMergeNode in="ql"/></feMerge><feComposite in2="SourceAlpha" operator="in"/></filter>',
-        # a wash: a loose shape left to spread, so each one runs into the paper and into the next
-        "".join('<filter id="%s" %s>%s%s<feGaussianBlur stdDeviation="%d"/></filter>'
-                % (name, wide, turbulence % (".009", seed, "w"), wobble % (scale, ""), blur)
-                for name, seed, scale, blur in (("wash", 12, 44, 26), ("wash2", 31, 36, 22), ("wash3", 47, 30, 22))),
-        # him: an outline that wobbles, and paint that dried a little unevenly inside it
-        '<filter id="paint" %s>' % him, turbulence % (".028", 4, "w"), wobble % (5, ' result="s"'), turbulence % (".016", 9, "m"),
-        speckle(1, 0.96, 0.88, "B", 0.5, -0.23, "lp", "m"), '<feComposite in="lp" in2="s" operator="in" result="lpi"/>',
-        speckle(0.17, 0.09, 0.2, "G", 0.45, -0.2, "dp", "m"), '<feComposite in="dp" in2="s" operator="in" result="dpi"/>',
-        '<feMerge><feMergeNode in="s"/><feMergeNode in="dpi"/><feMergeNode in="lpi"/></feMerge></filter>',
-        # what he wears, and his scrap of paper: cut out by hand, so only the wobble
-        '<filter id="cut" %s>' % him, turbulence % (".05", 6, "w"), wobble % (2.6, ""), "</filter>",
-        '<filter id="scrap" %s>' % whole, turbulence % (".04", 3, "w"), wobble % (3, ""), "</filter>",
-        '<filter id="soften" %s><feGaussianBlur stdDeviation="3.2"/></filter>' % him,
-        '<filter id="floor" filterUnits="userSpaceOnUse" x="%s" y="%s" width="%s" height="60"><feGaussianBlur stdDeviation="4"/></filter>'
-        % (n(CX - R - 30), n(GROUND - 30), n(2 * R + 60)),
-        # his volume: lit from the upper right, the far side falling into a deeper, cooler tone of himself
-        '<radialGradient id="skin" cx=".66" cy=".3" r=".95" fx=".7" fy=".24"><stop offset="0" stop-color="%s"/><stop offset=".42" stop-color="%s"/>'
-        '<stop offset="1" stop-color="%s"/></radialGradient>' % (shade(skin, 0.3), skin, mix(shade(skin, -0.2), "#4a3a6e", 0.28)),
-        '<linearGradient id="lit" x1=".1" y1=".9" x2=".9" y2=".1"><stop offset=".34" stop-color="#fff3d6" stop-opacity="0"/>'
-        '<stop offset="1" stop-color="#fff3d6" stop-opacity=".95"/></linearGradient>',
-        '<linearGradient id="far" x1=".9" y1=".1" x2=".1" y2=".9"><stop offset=".45" stop-color="#2a1a3a" stop-opacity="0"/>'
-        '<stop offset="1" stop-color="#2a1a3a" stop-opacity=".34"/></linearGradient>',
-        '<clipPath id="within"><path d="%s"/></clipPath>' % body(),
-        '<radialGradient id="edge" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#1a0f08" stop-opacity="0"/>'
-        '<stop offset="1" stop-color="#1a0f08" stop-opacity="%s"/></radialGradient>' % n(t["edge"]),
-    ])
+def paints(t):
+    """The two filters the card needs: the glow of his outline, where the theme has one, and the blur of the patch under him."""
+    glow = ('<filter id="glow" x="-60%%" y="-60%%" width="220%%" height="220%%"><feGaussianBlur stdDeviation="%s" result="b"/>'
+            '<feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' % n(t["glow"]))
+    floor = ('<filter id="floor" filterUnits="userSpaceOnUse" x="%s" y="%s" width="%s" height="60"><feGaussianBlur stdDeviation="4"/></filter>'
+             % (n(CX - R - 30), n(GROUND - 30), n(2 * R + 60)))
+    return (glow if t["glow"] else "") + floor
 
 
 def draw(s, theme, me):
     t, m = THEMES[theme], MOODS[s["mood"]]
-    paint = lambda color: mix(color, "#b7a696", 0.2)     # a screen color as a paint: a little warm gray mixed in
-    skin = paint(m["skin"])
+    skin = m["skin"] if t["glow"] else shade(m["skin"], -DEEPEN)
     css = ("@font-face{font-family:HG;font-weight:400 700;src:url(data:font/woff2;base64,%s) format('woff2')}"
            % base64.b64encode(open(os.path.join(HERE, "HankenGrotesk.woff2"), "rb").read()).decode())
     kind = entrance(s)
     css += (SHARED.replace("@CX@", n(CX)).replace("@CY@", n(CY)).replace("@GROUND@", n(GROUND))
             .replace("@MOOD@", MOTION[s["mood"]]).replace("@HOME@", n(ENTRANCES[kind][2])))
-    clips, eyes = face(m, "glasses" in s["items"])
-    head = [i for i in s["items"] if i in ("beanie", "nightcap", "party", "witch")]
+    clips, eyes = face(m, skin)
     # the two smaller lines; whatever follows " at " in the first is set in bold, or on a scrap with its logo
     doing, _, place = me["role"].rpartition(" at ")
     doing += " at " if doing else ""
@@ -659,29 +477,14 @@ def draw(s, theme, me):
     arrive, name, glass = enter(kind, t, skin, me["name"], fit(me["name"], 48), base)
     css += arrive
     stats = (["%d this week" % s["week"]] if s["week"] else []) + ["%s this year" % format(s["year"], ",")]
-    names = {"pencil": "a pencil behind his ear", "glasses": "reading glasses", "scarf": "a scarf", "beanie": "a beanie",
-             "nightcap": "a nightcap", "party": "a party hat", "witch": "a witch hat"}
-    label = ("%s. %sA small round creature beside the words is %s%s; his mood and what he wears follow recent commits."
-             % (me["name"], "".join(l[3] + ". " for l in lines), s["mood"], "".join(", with " + names[i] for i in s["items"])))
-    thin = lambda color: mix(paint(color), "#ffffff", t["tint"])
-    wash = '<g filter="url(#%s)" opacity="%s"><ellipse cx="%s" cy="%s" rx="%d" ry="%d" fill="%s"/></g>'
-    outline = body()
-    edge = '<g clip-path="url(#within)"><g filter="url(#soften)"><path d="%s" fill="none" stroke="url(#%s)" stroke-width="%d"/></g></g>'
+    label = ("%s. %sA small round creature beside the words is %s; his mood follows recent commits."
+             % (me["name"], "".join(l[3] + ". " for l in lines), s["mood"]))
     return "".join([
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img" aria-label="%s">' % (W, H, W, H, html.escape(label)),
         "<style>%s</style>" % css,
-        "<defs>",
-        '<clipPath id="card"><rect width="%d" height="%d" rx="14"/></clipPath>' % (W, H),
-        paints(t, skin), clips, "</defs>",
-        # the sheet, and three washes behind him: his color and two others
-        '<g clip-path="url(#card)">',
-        '<rect width="%d" height="%d" fill="%s"/>' % (W, H, t["bg"]),
-        '<rect width="%d" height="%d" filter="url(#sheet)" opacity="%s"/>' % (W, H, n(t["sheet"])),
-        wash % ("wash3", n(t["washes"][2]), 800, 20, 110, 80, thin(m["glow"][1])),
-        wash % ("wash", n(t["washes"][0]), n(CX + 30), n(CY + 40), 170, 112, thin(m["skin"])),
-        wash % ("wash2", n(t["washes"][1]), n(CX - 150), n(CY + 100), 120, 64, thin(m["glow"][0])),
-        '<rect width="%d" height="%d" fill="url(#edge)"/>' % (W, H),
-        "</g>",
+        "<defs>", paints(t), clips, "</defs>",
+        # the card: GitHub's page color and a thin border
+        '<rect x=".5" y=".5" width="%s" height="%s" rx="13.5" fill="%s" stroke="%s"/>' % (W - 1, H - 1, t["bg"], t["border"]),
         # the words
         name,
         "".join('<text x="%d" y="%d" font-size="%d" fill="%s">%s</text>' % (TEXT_X + 2, base + 41 + i * 25, fit(plain, size, more=more), color, marked)
@@ -695,13 +498,11 @@ def draw(s, theme, me):
         '<g class="go"><g filter="url(#floor)"><ellipse class="shadow" cx="%s" cy="%s" rx="%s" ry="5.5" fill="#1c0d06" fill-opacity="%s"/></g>'
         % (n(CX - 5), n(GROUND + 2), n(R * 0.78), n(t["shadow"])),
         '<g class="hop"><g class="breathe">',
-        '<g filter="url(#cut)">%s</g>' % pencil() if "pencil" in s["items"] and not head else "",    # behind him, so it goes down first
-        '<g filter="url(#paint)"><path d="%s" fill="url(#skin)"/>%s%s</g>' % (outline, edge % (outline, "far", 18), edge % (outline, "lit", 20)),
+        '<path d="%s" fill="%s" stroke="%s" stroke-width="3.5" stroke-linejoin="round"%s/>'
+        % (body(), t["bg"], skin, ' filter="url(#glow)"' if t["glow"] else ""),
         eyes,
-        '<g filter="url(#cut)">%s%s</g>' % (scarf() if "scarf" in s["items"] else "", hat(head[0]) if head else ""),
         "</g></g>", extras(s["mood"], t), "</g>",
-        bubble(says(s), mix(skin, "#fff3dc", 0.25)),
-        '<rect width="%d" height="%d" rx="14" filter="url(#grain)"/>' % (W, H),                    # the paper's grain, over it all
+        bubble(says(s), skin, t["bg"]),
         "</svg>",
     ])
 
@@ -715,27 +516,22 @@ def main():
     p.add_argument("--fields", default="", help="the third line, in gray")
     p.add_argument("--logo", help="an SVG logo to put before the bold part of the second line")
     p.add_argument("--color", help="the logo's color, like #2a6df4 (defaults to the color of the words)")
-    p.add_argument("--south", action="store_true", help="southern hemisphere: winter is June to August")
     p.add_argument("--mood", choices=list(MOODS), help="try out a mood")
-    p.add_argument("--items", help="choose what he wears: pencil, glasses, scarf, nightcap, party, beanie, witch")
     p.add_argument("--out", default=".", help="the folder to write to")
     a = p.parse_args()
     if not (a.days or a.user):
         p.error("say whose graph to read: --user you")
-    days, kinds, name = load(a.days, a.user)
+    days, _, name = load(a.days, a.user)
     if a.color and not re.fullmatch(r"#[0-9a-fA-F]{6}", a.color):
         p.error("--color looks like #2a6df4")
     me = {"name": a.name or name or a.user or "", "role": a.role.strip(), "fields": a.fields.strip(),
           "logo": logo(a.logo) if a.logo else None, "color": a.color}
-    s = read(pretend(days, a.mood) if a.mood else days, kinds, a.south, a.mood)
-    if a.items is not None:
-        s["items"] = [i for i in a.items.split(",") if i]
+    s = read(pretend(days, a.mood) if a.mood else days, a.mood)
     os.makedirs(a.out, exist_ok=True)
     for theme in THEMES:
         with open(os.path.join(a.out, "mochi-%s.svg" % theme), "w") as f:
             f.write(draw(s, theme, me))
-    print("drew him: %s%s (%d this week, %s this year)"
-          % (s["mood"], "".join(", " + i for i in s["items"]), s["week"], format(s["year"], ",")))
+    print("drew him: %s (%d this week, %s this year)" % (s["mood"], s["week"], format(s["year"], ",")))
 
 
 if __name__ == "__main__":
