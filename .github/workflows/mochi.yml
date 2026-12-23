@@ -1,0 +1,18 @@
+name: mochi
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  mochi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # pinned to the v1 commit
+      - uses: sohamd22/mochi-github@50eeec2f033252728b271a78f799b10d6996973a
+        with:
+          name: BILLKISHORE
+          role: building things with AI
+          fields: fullstack applications, automations, AI agents, web, mobile, infra, developer tools
