@@ -10,9 +10,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # pinned to the v1 commit
-      - uses: sohamd22/mochi-github@50eeec2f033252728b271a78f799b10d6996973a
-        with:
-          name: BILLKISHORE
-          role: building things with AI
-          fields: fullstack applications, automations, AI agents, web, mobile, infra, developer tools
+      - name: draw him
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MOCHI_NAME: BILLKISHORE
+          MOCHI_ROLE: building things with AI
+          MOCHI_FIELDS: fullstack applications, automations, AI agents, web, mobile, infra, developer tools
+        run: python3 mochi/card.py --user "$GITHUB_REPOSITORY_OWNER" --name "$MOCHI_NAME" --role "$MOCHI_ROLE" --fields "$MOCHI_FIELDS" --out .
+      - name: save him if he changed
+        run: |
+          pictures=(mochi-light.svg mochi-dark.svg)
+          git add "${pictures[@]}"
+          if git diff --cached --quiet -- "${pictures[@]}"; then echo "he hasn't changed"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Redraw Mochi" -- "${pictures[@]}"
+          git push
